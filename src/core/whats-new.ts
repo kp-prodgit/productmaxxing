@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Exec } from "./exec.js";
 import { paths } from "./paths.js";
 import { loadState, updateState } from "./state.js";
-import { compareVersions, currentVersion } from "./version.js";
+import { compareVersions, currentVersion, isPrerelease } from "./version.js";
 
 /**
  * What's new, per release (NEW-1). Every version PMX ships has an entry here; a test fails the build without
@@ -18,6 +18,17 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "0.41.0", date: "2026-11-28", headline: "Setup in four steps, Linear with your own key, and updates that install themselves",
+    items: [
+      { what: "Setting PMX up is four steps: one command in Terminal, a few questions, then /pmx-setup in the Claude app and Run now on each PMX task. Running pmx init again asks nothing it already knows.", try: "npx --yes productmaxxing@latest install" },
+      { what: "PMX reaches Linear with your own Linear API key by default, so a task you approve is in Linear at once and a teammate's change arrives with the next background run. The Claude app's sync stays for anyone who'd rather not create a key.", try: "pmx linear key" },
+      { what: "PMX updates itself unless your team turns that off: each Mac installs the package your team's repo carries within the hour of the merge, then says in one line what's left for you, or that nothing is." },
+      { what: "A team lead updates the whole team with one command, which checks the newest release, puts it in your team's repo and opens the pull request.", try: "pmx vendor --latest" },
+      { what: "The Linear sync and meeting collection work every day by default; hours you chose are kept. Background runs ask Linear and Claude only about what changed, so an hour with nothing new makes no call to Claude.", try: "pmx schedule" },
+      { what: "The team board updates itself when its owner opens it, and PMX says once when a newer PMX Engine is out." },
+    ],
+  },
   {
     version: "0.40.3", date: "2026-11-27", headline: "Calls that read as calls, take-backs that give back your to-do, and partner terms kept",
     items: [
@@ -343,6 +354,15 @@ const newer = (a: string, b: string) => (compareVersions(a, b) ?? 0) > 0;
 /** Notes for versions after `after` up to and including `upTo`, newest first. `after` null means just `upTo`'s own. */
 export function notesBetween(after: string | null, upTo = currentVersion()): ReleaseNote[] {
   return RELEASE_NOTES.filter((n) => !newer(n.version, upTo) && (after ? newer(n.version, after) : n.version === upTo));
+}
+
+/**
+ * A test build (0.41.0-next.2) has no entry of its own above: the release it tests gets one when it ships. Until then
+ * its changes are the "Unreleased" notes of the CHANGELOG at that build's tag.
+ */
+export function testBuildNote(version = currentVersion()): string | null {
+  if (!isPrerelease(version)) return null;
+  return `pmx ${version} is a test build of ${version.replace(/-.*$/, "")}, not a release. What it changes is under "Unreleased" in https://github.com/kp-prodgit/productmaxxing/blob/v${version}/CHANGELOG.md; the release's own notes come with the release.`;
 }
 
 export function formatNotes(notes: ReleaseNote[]): string {
